@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>智能备忘录</title>
+
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: #f0f2f5;
+  color: #333;
+  font-size: 15px;
+  min-height: 100vh;
+  padding-bottom: 20px;
+}
+
+.container {
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 10px;
+}
+
+/* ===== 顶部 ===== */
+header {
+  text-align: center;
+  padding: 14px 10px;
+  background: linear-gradient(135deg, #3498db, #2c80b9);
+  color: #fff;
+  border-radius: 14px;
+  margin-bottom: 10px;
+  box-shadow: 0 3px 12px rgba(52,152,219,.25);
+}
+header h1 {
+  font-size: 1.35rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+header .sub {
+  font-size: .8rem;
+  opacity: .9;
+  margin-top: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.time-display {
+  font-family: 'Courier New', monospace;
+  background: rgba(255,255,255,0.2);
+  padding: 2px 6px;
+  border-radius: 4px;
+  margin-left: 4px;
+}
+
+/* ===== 选项卡 ===== */
+.tabs {
+  display: flex;
+  background: #fff;
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.06);
+}
+.tab {
+  flex: 1;
+  text-align: center;
+  padding: 11px 4px;
+  font-size: .82rem;
+  border: none;
+  background: none;
+  color: #666;
+  font-weight: 600;
+  cursor: pointer;
+  position: relative;
+  transition: all .25s;
+}
+.tab.active {
+  color: #3498db;
+  background: #f8fafc;
+}
+.tab.active::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 50%;
+  height: 2.5px;
+  background: #3498db;
+  border-radius: 2px;
+}
+
+/* ===== 通用 ===== */
+.section {
+  display: none;
+  animation: fadeIn .25s ease;
+}
+.section.active {
+  display: block;
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.card {
+  background: #fff;
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.05);
+}
+
+/* ===== 日期标题 ===== */
+.date-title {
+  font-size: 1rem;
+  font-weight: 700;
+  padding: 8px 10px;
+  border-radius: 8px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.date-title.today { background: #e8f4fd; color: #1a73e8; border-left: 3px solid #1a73e8; }
+.date-title.tomorrow { background: #f3e8fd; color: #7b1fa2; border-left: 3px solid #7b1fa2; }
+.date-title.week { background: #e8f5e9; color: #2e7d32; border-left: 3px solid #2e7d32; }
+
+.empty {
+  color: #999;
+  font-style: italic;
+  padding: 8px 10px;
+  font-size: .85rem;
+}
+
+/* ===== 备忘录条目 ===== */
+.memo-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 10px;
+  margin-bottom: 6px;
+  border-radius: 8px;
+  font-size: .92rem;
+  line-height: 1.4;
+}
+.memo-item.today { background: #f0f7ff; border-left: 3px solid #1a73e8; }
+.memo-item.tomorrow { background: #faf0ff; border-left: 3px solid #7b1fa2; }
+.memo-item.week { background: #f0faf0; border-left: 3px solid #2e7d32; }
+
+.memo-text {
+  flex: 1;
+  word-break: break-word;
+  padding: 4px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background .2s;
+  user-select: none;
+}
+.memo-text:hover {
+  background: rgba(0,0,0,.04);
+}
+
+.memo-actions {
+  display: flex;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.action-btn {
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: .85rem;
+  background: none;
+  transition: background .2s;
+}
+.edit-btn { color: #1a73e8; }
+.edit-btn:hover { background: rgba(26,115,232,.1); }
+.delete-btn { color: #e53935; }
+.delete-btn:hover { background: rgba(229,57,53,.1); }
+
+/* 编辑状态 */
+.edit-input {
+  flex: 1;
+  padding: 6px 8px;
+  border: 1.5px solid #1a73e8;
+  border-radius: 6px;
+  font-size: .92rem;
+  font-family: inherit;
+  resize: none;
+  min-height: 36px;
+  outline: none;
+}
+.save-btn { color: #2ecc71; }
+.save-btn:hover { background: rgba(46,204,113,.1); }
+.cancel-btn { color: #999; }
+.cancel-btn:hover { background: rgba(0,0,0,.06); }
+
+/* ===== 添加页 ===== */
+.input-card {
+  margin-bottom: 10px;
+}
+
+.week-day-select {
+  width: 100%;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1.5px solid #e0e0e0;
+  font-size: .9rem;
+  margin-bottom: 10px;
+  background: #fff;
+}
+
+.memo-input {
+  width: 100%;
+  padding: 12px;
+  border: 1.5px solid #e0e0e0;
+  border-radius: 10px;
+  font-size: .95rem;
+  resize: none;
+  min-height: 90px;
+  transition: border-color .25s;
+  font-family: inherit;
+}
+.memo-input:focus {
+  outline: none;
+  border-color: #3498db;
+}
+
+.add-btn {
+  width: 100%;
+  padding: 13px;
+  background: linear-gradient(135deg,#3498db,#2c80b9);
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+.add-btn:active {
+  transform: scale(.98);
+}
+
+/* ===== 备份页 ===== */
+.backup-card {
+  margin-bottom: 12px;
+}
+.backup-title {
+  font-size: 1rem;
+  font-weight: 600;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.backup-desc {
+  color: #666;
+  font-size: .85rem;
+  line-height: 1.5;
+  margin-bottom: 12px;
+}
+
+.backup-btn {
+  width: 100%;
+  padding: 14px;
+  border: none;
+  border-radius: 10px;
+  font-size: .95rem;
+  font-weight: 600;
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.export-btn { background: #2ecc71; }
+.import-btn { background: #9b59b6; }
+.clear-btn { background: #e74c3c; }
+.backup-btn:active {
+  transform: scale(.98);
+}
+
+.file-wrapper {
+  position: relative;
+  overflow: hidden;
+}
+.file-wrapper input {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+/* ===== 提示 ===== */
+.tip-bar {
+  background: #fff3cd;
+  color: #856404;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: .8rem;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-left: 3px solid #ffc107;
+  margin-bottom: 10px;
+  line-height: 1.4;
+}
+
+/* ===== 滚动条 ===== */
+::-webkit-scrollbar {
+  width: 4px;
+}
+::-webkit-scrollbar-thumb {
+  background: #ccc;
+  border-radius: 4px;
+}
+
+/* =========================
+   6.8 寸手机屏幕优化
+   ========================= */
+@media screen and (min-width: 410px) {
+  body {
+    font-size: 17px;
+  }
+  .container {
+    max-width: 460px;
+    padding: 14px;
+  }
+  .memo-item {
+    padding: 14px 16px;
+    font-size: 1rem;
+    border-radius: 12px;
+  }
+  .action-btn {
+    width: 40px;
+    height: 40px;
+    font-size: 1rem;
+  }
+  .tab {
+    font-size: .95rem;
+    padding: 14px 6px;
+  }
+  .add-btn,
+  .backup-btn {
+    padding: 16px;
+    font-size: 1.05rem;
+    border-radius: 14px;
+  }
+  .memo-input {
+    min-height: 110px;
+    font-size: 1rem;
+    padding: 14px;
+  }
+  .date-title {
+    font-size: 1.1rem;
+    padding: 12px 14px;
+  }
+  .card {
+    padding: 16px;
+    border-radius: 16px;
+  }
+  header h1 {
+    font-size: 1.55rem;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<header>
+  <h1><i class="fas fa-clipboard-list"></i> 智能备忘录</h1>
+  <div class="sub" id="headerDate"></div>
+</header>
+
+<!-- 选项卡 -->
+<div class="tabs">
+  <button class="tab active" data-tab="show"><i class="fas fa-eye"></i> 展示</button>
+  <button class="tab" data-tab="add"><i class="fas fa-edit"></i> 添加</button>
+  <button class="tab" data-tab="backup"><i class="fas fa-database"></i> 备份</button>
+</div>
+
+<!-- ===== 展示 ===== -->
+<div class="section active" id="tab-show">
+  <div class="tip-bar">
+    <i class="fas fa-info-circle"></i>
+    按日期展示备忘录，今日、明日和近一周内容根据日期自动分类。
+  </div>
+
+  <div class="card">
+    <div class="date-title today" id="todayTitle"></div>
+    <div id="todayList"></div>
+  </div>
+
+  <div class="card">
+    <div class="date-title tomorrow" id="tomorrowTitle"></div>
+    <div id="tomorrowList"></div>
+  </div>
+
+  <div class="card">
+    <div class="date-title week" id="weekTitle"></div>
+    <div id="weekList"></div>
+  </div>
+</div>
+
+<!-- ===== 添加 ===== -->
+<div class="section" id="tab-add">
+  <div class="card input-card">
+    <select class="week-day-select" id="weekDaySelect">
+      <option value="">选择日期...</option>
+    </select>
+
+    <textarea class="memo-input" id="memoInput" placeholder="输入备忘录内容..."></textarea>
+
+    <button class="add-btn" id="addBtn">
+      <i class="fas fa-plus-circle"></i> 添加备忘录
+    </button>
+  </div>
+</div>
+
+<!-- ===== 备份 ===== -->
+<div class="section" id="tab-backup">
+  <div class="card backup-card">
+    <div class="backup-title"><i class="fas fa-file-export"></i> 导出备份</div>
+    <div class="backup-desc">将所有备忘录导出为 CSV 文件，保存到手机或云端。</div>
+    <button class="backup-btn export-btn" id="exportBtn">
+      <i class="fas fa-download"></i> 导出备份
+    </button>
+  </div>
+
+  <div class="card backup-card">
+    <div class="backup-title"><i class="fas fa-file-import"></i> 导入备份</div>
+    <div class="backup-desc">从 CSV 文件恢复备忘录数据，导入将覆盖当前所有数据。</div>
+    <div class="file-wrapper">
+      <button class="backup-btn import-btn" id="importBtn">
+        <i class="fas fa-upload"></i> 选择备份文件
+      </button>
+      <input type="file" id="csvFile" accept=".csv">
+    </div>
+  </div>
+
+  <div class="card backup-card">
+    <div class="backup-title"><i class="fas fa-exclamation-triangle"></i> 危险操作</div>
+    <div class="backup-desc">清空所有备忘录数据，此操作不可撤销。</div>
+    <button class="backup-btn clear-btn" id="clearBtn">
+      <i class="fas fa-trash-alt"></i> 清空所有备忘录
+    </button>
+  </div>
+</div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const STORE_KEY = 'memos';
+const WEEKDAYS = ['周日','周一','周二','周三','周四','周五','周六'];
+
+function getMemos() {
+  try { 
+    const data = localStorage.getItem(STORE_KEY);
+    return data ? JSON.parse(data) : {}; 
+  }
+  catch { 
+    console.error('读取备忘录失败');
+    return {}; 
+  }
+}
+
+function saveMemos(memos) { 
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(memos));
+    return true;
+  } catch {
+    console.error('保存备忘录失败');
+    return false;
+  }
+}
+
+function fmtDate(d) {
+  return d.getFullYear() + '-' +
+    String(d.getMonth()+1).padStart(2,'0') + '-' +
+    String(d.getDate()).padStart(2,'0');
+}
+
+function showDate(d) {
+  return (d.getMonth()+1)+'/'+d.getDate()+' '+WEEKDAYS[d.getDay()];
+}
+
+function makeDate(offset) {
+  const d = new Date(); 
+  d.setDate(d.getDate()+offset); 
+  return d;
+}
+
+function updateHeaderDate() {
+  const now = new Date();
+  const dateStr = now.toLocaleDateString('zh-CN', {month:'short', day:'numeric', weekday:'short'});
+  const timeStr = now.toLocaleTimeString('zh-CN', {hour12: false});
+  $('headerDate').innerHTML = `${dateStr} <span class="time-display">${timeStr}</span>`;
+}
+
+/* ===== 渲染 ===== */
+function renderShow() {
+  const memos = getMemos();
+  const todayStr = fmtDate(new Date());
+  const tomorrowStr = fmtDate(makeDate(1));
+
+  $('todayTitle').innerHTML = `<i class="fas fa-calendar-day"></i> 今日（${showDate(new Date())}）`;
+  $('tomorrowTitle').innerHTML = `<i class="fas fa-calendar-plus"></i> 明日（${showDate(makeDate(1))}）`;
+  $('weekTitle').innerHTML = `<i class="fas fa-calendar-week"></i> 近一周（${showDate(makeDate(2))} ～ ${showDate(makeDate(6))}）`;
+
+  renderList('todayList', memos[todayStr]||[], 'today', todayStr, true);
+  renderList('tomorrowList', memos[tomorrowStr]||[], 'tomorrow', tomorrowStr, true);
+
+  let weekHtml='';
+  // 近一周：后天到未来6天
+  for (let i=2;i<=6;i++) {
+    const d = makeDate(i);
+    const k = fmtDate(d);
+    weekHtml += `<div class="date-title week" style="font-size:.9rem;padding:6px 8px;margin-top:6px;">
+      <i class="fas fa-calendar-alt"></i> ${showDate(d)}</div>`;
+    weekHtml += renderListHtml(memos[k]||[], 'week', k, true);
+  }
+  $('weekList').innerHTML = weekHtml || '<div class="empty">暂无近一周备忘录</div>';
+
+  bindMemoEvents();
+}
+
+function renderList(id, arr, cls, dateKey, showActions) {
+  $(id).innerHTML = arr.length ? renderItems(arr,cls,dateKey, showActions) : '<div class="empty">暂无备忘录</div>';
+}
+
+function renderListHtml(arr, cls, dateKey, showActions) {
+  return arr.length ? renderItems(arr,cls,dateKey, showActions) : '<div class="empty" style="padding-left:8px;">暂无</div>';
+}
+
+function renderItems(arr, cls, dateKey, showActions) {
+  return arr.map((t,i)=>`
+    <div class="memo-item ${cls}" data-date="${dateKey}" data-index="${i}">
+      <span class="memo-text" data-date="${dateKey}" data-index="${i}">${escapeHtml(t)}</span>
+      ${showActions ? `
+      <div class="memo-actions">
+        <button class="action-btn edit-btn" title="修改"><i class="fas fa-edit"></i></button>
+        <button class="action-btn delete-btn" title="删除"><i class="fas fa-trash"></i></button>
+      </div>
+      ` : ''}
+    </div>
+  `).join('');
+}
+
+function escapeHtml(s){
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+/* ===== 事件 ===== */
+function bindMemoEvents() {
+  document.querySelectorAll('.edit-btn').forEach(btn=>{
+    btn.onclick=()=>{
+      const item=btn.closest('.memo-item');
+      startEdit(item,item.dataset.date,+item.dataset.index);
+    };
+  });
+  document.querySelectorAll('.delete-btn').forEach(btn=>{
+    btn.onclick=()=>{
+      const item=btn.closest('.memo-item');
+      deleteMemo(item.dataset.date,+item.dataset.index);
+    };
+  });
+}
+
+/* ===== 修改 ===== */
+function startEdit(item,dateKey,idx){
+  const memos=getMemos();
+  const text=memos[dateKey][idx];
+  const textEl=item.querySelector('.memo-text');
+  const actions=item.querySelector('.memo-actions');
+
+  textEl.innerHTML='';
+  const ta=document.createElement('textarea');
+  ta.className='edit-input';
+  ta.value=text;
+  ta.rows=Math.max(2,text.split('\n').length);
+  textEl.appendChild(ta);
+  ta.focus();ta.select();
+
+  actions.innerHTML=`
+    <button class="action-btn save-btn"><i class="fas fa-save"></i></button>
+    <button class="action-btn cancel-btn"><i class="fas fa-times"></i></button>
+  `;
+
+  actions.querySelector('.save-btn').onclick=()=>{
+    const v=ta.value.trim();
+    if(v){ 
+      memos[dateKey][idx]=v; 
+      saveMemos(memos); 
+    }
+    renderShow();
+  };
+  actions.querySelector('.cancel-btn').onclick=renderShow;
+  ta.onblur=()=>setTimeout(renderShow,200);
+  ta.onkeydown=e=>{
+    if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();actions.querySelector('.save-btn').click();}
+    if(e.key==='Escape') renderShow();
+  };
+}
+
+/* ===== 删除 ===== */
+function deleteMemo(dateKey,idx){
+  if(!confirm('确定删除该条备忘录？')) return;
+  const memos=getMemos();
+  memos[dateKey].splice(idx,1);
+  if(!memos[dateKey].length) delete memos[dateKey];
+  saveMemos(memos);
+  renderShow();
+}
+
+/* ===== 添加 ===== */
+function initAddTab(){
+  const sel=$('weekDaySelect');
+  // 清空选项
+  sel.innerHTML = '<option value="">选择日期...</option>';
+  // 支持选择今日、明日、未来6天共7个日期
+  for(let i=0;i<=6;i++){
+    const d=makeDate(i);
+    sel.innerHTML+=`<option value="${fmtDate(d)}">${showDate(d)}</option>`;
+  }
+  $('addBtn').onclick=addMemo;
+  $('memoInput').onkeydown=e=>{ if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();addMemo();} };
+}
+
+function addMemo(){
+  const text=$('memoInput').value.trim();
+  if(!text) return;
+
+  const memos=getMemos();
+  const key=$('weekDaySelect').value;
+  if(!key){ alert('请选择日期'); return; }
+
+  if(!memos[key]){
+    memos[key]=[];
+  }
+  memos[key].push(text);
+  saveMemos(memos);
+  $('memoInput').value='';
+  alert('添加成功');
+  switchTab('show');
+}
+
+/* ===== 选项卡 ===== */
+function switchTab(name){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  $('tab-'+name).classList.add('active');
+  document.querySelector(`.tab[data-tab="${name}"]`).classList.add('active');
+  if(name==='show') renderShow();
+}
+
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>switchTab(t.dataset.tab));
+
+/* ===== 备份 ===== */
+function initBackup(){
+  $('exportBtn').onclick=()=>{
+    const memos=getMemos();
+    let csv='\uFEFF日期,内容\n';
+    Object.keys(memos).sort().forEach(k=>{
+      memos[k].forEach(v=>csv+=`"${k}","${v.replace(/"/g,'""')}"\n`);
+    });
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));
+    a.download=`备忘录备份_${fmtDate(new Date())}.csv`;
+    a.click();
+    alert('导出成功');
+  };
+
+  $('csvFile').onchange=e=>{
+    const file=e.target.files[0];
+    if(!file) return;
+    const r=new FileReader();
+    r.onload=ev=>{
+      const memos={};
+      ev.target.result.split('\n').slice(1).forEach(l=>{
+        const m=l.match(/"([^"]+)","([^"]+)"/);
+        if(m){ 
+          if(!memos[m[1]]) memos[m[1]]=[];
+          memos[m[1]].push(m[2]); 
+        }
+      });
+      saveMemos(memos);
+      renderShow();
+      alert('导入成功');
+    };
+    r.readAsText(file,'UTF-8');
+    e.target.value='';
+  };
+
+  $('clearBtn').onclick=()=>{
+    if(confirm('确定清空所有备忘录？不可撤销！')){
+      localStorage.removeItem(STORE_KEY);
+      renderShow();
+      alert('已清空');
+    }
+  };
+}
+
+/* ===== 初始化 ===== */
+function init(){
+  console.log('智能备忘录启动...');
+  
+  // 更新标题日期和时间
+  updateHeaderDate();
+  // 每秒更新一次时间
+  setInterval(updateHeaderDate, 1000);
+  
+  initAddTab();
+  initBackup();
+  renderShow();
+  console.log('初始化完成');
+}
+
+// 页面加载完成后初始化
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init);
+} else {
+  init();
+}
+</script>
+</body>
+</html>
